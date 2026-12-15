@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 async def run_smoke_checks() -> None:
     schema = app.openapi()
-    expected_paths = {"/analyze", "/generate-report", "/status", "/security/status", "/agent/analyze"}
+    expected_paths = {"/analyze", "/generate-report", "/status", "/security/status", "/agent/analyze", "/sources", "/sources/noaa/station-data"}
     missing_paths = expected_paths.difference(schema["paths"])
 
     if missing_paths:
