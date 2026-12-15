@@ -78,7 +78,8 @@ async def fetch_noaa_cdo_station_data(
         raise DataSourceError("NOAA CDO returned an unexpected response format.")
 
     results = payload.get("results", [])
-    metadata = payload.get("metadata") or {}\n    resultset = metadata.get("resultset") or {}
+    metadata = payload.get("metadata") or {}
+    resultset = metadata.get("resultset") or {}
     return {
         "provider": "NOAA NCEI Climate Data Online",
         "dataset_id": dataset_id,
