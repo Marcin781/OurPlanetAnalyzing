@@ -62,7 +62,23 @@ Before enabling or relying on this workflow, configure a GitHub Actions environm
 
 The Azure identity should use GitHub OIDC/federated credentials and only the minimum required permissions for the resource group. The workflow stores the OpenAI key as an Azure Container Apps secret and exposes it to the application through `secretref`; the key is never written to the repository.
 
-### Current deployment check (2026-12-15)\n\nThe latest inspected run for commit `f36cbd1` (2026-09-25) passed the CI workflow, but the Azure deployment workflow failed during **Azure login with OIDC**. All later deployment steps were skipped. This points to an Azure/GitHub identity configuration issue rather than a failed application build. Verify that the `azure` environment contains the three Azure identity secrets above and that the federated credential on the Azure app registration trusts the correct GitHub repository, branch (`main`) or environment subject, and issuer/audience. Do not copy secret values into issues, logs, or repository files. Re-run deployment only after that configuration is corrected.\n\n### Key Vault
+#### Required federated credential
+
+Because the deploy job declares `environment: azure`, GitHub's OIDC subject is environment-qualified. Configure the federated credential on the Microsoft Entra ID app registration/service principal with:
+
+- **Issuer:** `https://token.actions.githubusercontent.com`
+- **Subject:** `repo:Marcin781/OurPlanetAnalyzing:environment:azure`
+- **Audience:** `api://AzureADTokenExchange`
+
+Do not configure only the branch subject `repo:Marcin781/OurPlanetAnalyzing:ref:refs/heads/main` for this job: it will not match the environment-qualified subject. If the GitHub environment is renamed, update the subject accordingly. Keep the environment restricted to trusted deployment actors and branches.
+
+### Current deployment check (2026-12-15)
+
+The latest inspected run for commit `f36cbd1` (2026-09-25) passed the CI workflow, but the Azure deployment workflow failed during **Azure login with OIDC**. All later deployment steps were skipped. This points to an Azure/GitHub identity configuration issue rather than a failed application build.
+
+Verify that the `azure` GitHub Actions environment contains the three Azure identity secrets above and that the federated credential matches the issuer, audience, repository, and environment-qualified subject shown above. Do not copy secret values into issues, logs, or repository files. Re-run deployment only after that configuration is corrected.
+
+### Key Vault
 
 Key Vault can be added as a later hardening step once the Azure identity and Container Apps deployment are verified. The current deployment workflow deliberately uses the native Container Apps secret store first, because it keeps the initial deployment smaller and easier to validate.
 
