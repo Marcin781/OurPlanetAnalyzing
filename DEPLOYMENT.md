@@ -51,9 +51,9 @@ The command builds the Docker image from the repository, creates/uses the Contai
 
 ### GitHub Actions deployment
 
-The repository also contains `.github/workflows/azure-deploy.yml`. It is **manual-only** (`workflow_dispatch`) so adding the workflow cannot unexpectedly replace the current Render deployment.
+The repository also contains `.github/workflows/azure-deploy.yml`. It runs on pushes to `main` and can also be started manually with `workflow_dispatch`. Render remains the primary deployment target; Azure is secondary.
 
-Before running it, configure a GitHub Actions environment named `azure` with these secrets:
+Before enabling or relying on this workflow, configure a GitHub Actions environment named `azure` with these secrets:
 
 - `AZURE_CLIENT_ID`
 - `AZURE_TENANT_ID`
@@ -62,7 +62,7 @@ Before running it, configure a GitHub Actions environment named `azure` with the
 
 The Azure identity should use GitHub OIDC/federated credentials and only the minimum required permissions for the resource group. The workflow stores the OpenAI key as an Azure Container Apps secret and exposes it to the application through `secretref`; the key is never written to the repository.
 
-### Key Vault
+### Current deployment check (2026-12-15)\n\nThe latest inspected run for commit `f36cbd1` (2026-09-25) passed the CI workflow, but the Azure deployment workflow failed during **Azure login with OIDC**. All later deployment steps were skipped. This points to an Azure/GitHub identity configuration issue rather than a failed application build. Verify that the `azure` environment contains the three Azure identity secrets above and that the federated credential on the Azure app registration trusts the correct GitHub repository, branch (`main`) or environment subject, and issuer/audience. Do not copy secret values into issues, logs, or repository files. Re-run deployment only after that configuration is corrected.\n\n### Key Vault
 
 Key Vault can be added as a later hardening step once the Azure identity and Container Apps deployment are verified. The current deployment workflow deliberately uses the native Container Apps secret store first, because it keeps the initial deployment smaller and easier to validate.
 
