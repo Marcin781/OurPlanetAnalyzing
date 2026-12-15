@@ -1,8 +1,8 @@
 # OurPlanetAnalyzing
 
-> **Status:** production-ready MVP. For new development, use `main`. See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) for the branch/file map.
+> **Status:** engineering prototype. `main` is the current production branch, but deployment health must be verified separately. For new development, use `main`. See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) for the branch/file map.
 
-## Quick map
+## Operational status (2026-12-15)\n\n- Latest inspected `main` commit: `f36cbd1` (2026-09-25).\n- GitHub Actions CI for that commit: passed.\n- Azure Container Apps deployment for that commit: failed at the Azure OIDC login step; no application deployment steps ran.\n- The Azure issue requires checking the `azure` GitHub Actions environment secrets and federated identity configuration; no secret values belong in this repository.\n\n## Quick map
 
 - `main` — **current production branch**.
 - `planet-dashboard-mvp` — legacy Dziennik Planety/PostgreSQL branch, retained for history and database recovery.
