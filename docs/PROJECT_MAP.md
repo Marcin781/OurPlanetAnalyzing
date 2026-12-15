@@ -16,7 +16,8 @@
 ## Main application
 
 - `app.py` — FastAPI application, API routes and PWA home page.
-- `data_sources.py` — external data providers and data-quality handling.
+- `data_sources.py` — external data providers, NOAA CDO adapter and data-quality handling.
+- `docs/DATA_SOURCES.md` — provider status, coverage, credentials and scientific limitations.
 - `planet_journal.py` — deterministic Dziennik Planety generation.
 - `planet_agent.py` — optional OpenAI Agents SDK integration.
 - `security_guard.py` — deterministic defensive request guard.
@@ -38,7 +39,7 @@ python smoke_test.py
 
 ## Data interpretation
 
-The current climate analysis uses representative NASA POWER points. It is **not** an area-weighted regional average and is not a scientific forecast.
+The current climate analysis uses representative NASA POWER points. NOAA CDO station observations are now available through an optional token-protected endpoint; the provider registry marks Copernicus CDS and USGS Water Data as planned, not active. It is **not** an area-weighted regional average and is not a scientific forecast.
 
 The Legnica mushroom module is a weather-derived indicator. It does **not** confirm mushroom fruiting in a forest.
 

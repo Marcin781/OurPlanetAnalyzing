@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from data_sources import DataSourceError, fetch_nasa_power_temperature, fetch_nasa_power_temperature_points, fetch_open_meteo_forecast, fetch_open_meteo_recent_weather, calculate_mushroom_conditions, calculate_mushroom_history
+from data_sources import DataSourceError, fetch_nasa_power_temperature, fetch_nasa_power_temperature_points, fetch_open_meteo_forecast, fetch_open_meteo_recent_weather, calculate_mushroom_conditions, calculate_mushroom_history, fetch_noaa_cdo_station_data
 from regions import CENTRAL_EASTERN_EUROPE, POLISH_VOIVODESHIPS
 from cities import VOIVODESHIP_CAPITALS
 from security_guard import inspect_request, security_summary
@@ -366,6 +366,85 @@ async def voivodeship_capitals_temperature() -> dict:
 async def central_eastern_europe_temperature() -> dict:
     """Return live NASA POWER temperature summaries for Central and Eastern Europe."""
     return await build_regional_temperature(CENTRAL_EASTERN_EUROPE, "Europa Środkowa i Wschodnia")
+
+
+@app.get("/sources")
+def data_sources_status() -> dict:
+    """Describe configured data providers without exposing credentials."""
+    import os
+
+    return {
+        "generated_at": datetime.now(timezone.utc),
+        "sources": [
+            {
+                "id": "nasa-power",
+                "name": "NASA POWER",
+                "status": "available",
+                "coverage": "Global gridded meteorological and solar data",
+                "authentication_required": False,
+                "role": "Historical climate reference series",
+            },
+            {
+                "id": "open-meteo",
+                "name": "Open-Meteo",
+                "status": "available",
+                "coverage": "Forecast and recent weather for supported coordinates",
+                "authentication_required": False,
+                "role": "Weather context and local indicative signals",
+            },
+            {
+                "id": "noaa-cdo",
+                "name": "NOAA NCEI Climate Data Online",
+                "status": "configured" if bool(os.getenv("NOAA_CDO_TOKEN")) else "needs_token",
+                "coverage": "Station-based observations; availability depends on station and dataset",
+                "authentication_required": True,
+                "role": "Independent station-observation comparison",
+                "documentation": "https://www.ncei.noaa.gov/cdo-web/webservices/v2",
+            },
+            {
+                "id": "copernicus-cds",
+                "name": "Copernicus Climate Data Store",
+                "status": "planned",
+                "coverage": "Climate reanalysis and satellite-derived products",
+                "authentication_required": True,
+                "role": "Future gridded climate and reanalysis integration",
+                "documentation": "https://cds.climate.copernicus.eu/",
+            },
+            {
+                "id": "usgs-water",
+                "name": "USGS Water Data",
+                "status": "planned",
+                "coverage": "US monitoring sites and water datasets",
+                "authentication_required": False,
+                "role": "Future hydrology integration; not a Poland-wide monitoring source",
+                "documentation": "https://api.water.usgs.gov/docs/",
+            },
+        ],
+        "policy": "A provider marked available or configured is not proof that every requested location or date has observations. Check each response's provenance and quality metadata.",
+    }
+
+
+@app.get("/sources/noaa/station-data")
+async def noaa_station_data(
+    station_id: str,
+    start_date: str,
+    end_date: str,
+    dataset_id: str = "GHCND",
+    limit: int = 1000,
+) -> dict:
+    """Fetch NOAA CDO records for a caller-selected station and date range."""
+    try:
+        return await fetch_noaa_cdo_station_data(
+            station_id=station_id,
+            start_date=start_date,
+            end_date=end_date,
+            dataset_id=dataset_id,
+            limit=limit,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except DataSourceError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
 
 
 @app.get("/status", response_model=StatusResponse)
