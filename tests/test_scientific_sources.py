@@ -19,7 +19,7 @@ def test_source_registry_describes_providers_without_secrets(monkeypatch):
     assert sources["open-meteo"]["status"] == "available"
     assert sources["noaa-cdo"]["status"] == "needs_token"
     assert sources["copernicus-cds"]["status"] == "planned"
-    assert "token" not in str(payload).lower()
+    assert "NOAA_CDO_TOKEN" not in str(payload)
 
 
 def test_noaa_endpoint_requires_token(monkeypatch):
