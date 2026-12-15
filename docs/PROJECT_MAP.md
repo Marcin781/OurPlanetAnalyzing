@@ -16,7 +16,8 @@
 ## Main application
 
 - `app.py` — FastAPI application, API routes and PWA home page.
-- `data_sources.py` — external data providers, NOAA CDO adapter and data-quality handling.\n- `docs/DATA_SOURCES.md` — provider status, coverage, credentials and scientific limitations.
+- `data_sources.py` — external data providers, NOAA CDO adapter and data-quality handling.
+- `docs/DATA_SOURCES.md` — provider status, coverage, credentials and scientific limitations.
 - `planet_journal.py` — deterministic Dziennik Planety generation.
 - `planet_agent.py` — optional OpenAI Agents SDK integration.
 - `security_guard.py` — deterministic defensive request guard.
