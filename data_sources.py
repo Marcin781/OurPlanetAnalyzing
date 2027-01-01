@@ -18,6 +18,86 @@ class DataSourceError(RuntimeError):
     pass
 
 
+NOAA_CDO_URL = "https://www.ncei.noaa.gov/cdo-web/api/v2/data"
+
+
+async def fetch_noaa_cdo_station_data(
+    station_id: str,
+    start_date: str,
+    end_date: str,
+    dataset_id: str = "GHCND",
+    limit: int = 1000,
+    token: str | None = None,
+) -> dict[str, Any]:
+    """Fetch NOAA NCEI CDO observations for an explicitly selected station.
+
+    NOAA CDO requires a user-provisioned token. The token is sent only in the
+    request header and is never included in the returned provenance URL.
+    """
+    import os
+    from datetime import date
+
+    if not station_id or len(station_id) > 80:
+        raise ValueError("station_id must contain 1-80 characters")
+    if not dataset_id or len(dataset_id) > 20:
+        raise ValueError("dataset_id must contain 1-20 characters")
+    try:
+        start = date.fromisoformat(start_date)
+        end = date.fromisoformat(end_date)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Dates must use ISO format YYYY-MM-DD") from exc
+    if start > end:
+        raise ValueError("start_date must be on or before end_date")
+
+    api_token = token or os.getenv("NOAA_CDO_TOKEN")
+    if not api_token:
+        raise DataSourceError("NOAA CDO is not configured; set the NOAA_CDO_TOKEN secret.")
+
+    safe_limit = max(1, min(int(limit), 1000))
+    params = {
+        "datasetid": dataset_id,
+        "stationid": station_id,
+        "startdate": start.isoformat(),
+        "enddate": end.isoformat(),
+        "limit": safe_limit,
+        "offset": 1,
+    }
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            response = await client.get(
+                NOAA_CDO_URL,
+                params=params,
+                headers={"token": api_token, "Accept": "application/json"},
+            )
+            response.raise_for_status()
+            payload = response.json()
+    except (httpx.HTTPError, ValueError) as exc:
+        raise DataSourceError(f"NOAA CDO request failed: {exc}") from exc
+
+    if not isinstance(payload, dict) or not isinstance(payload.get("results", []), list):
+        raise DataSourceError("NOAA CDO returned an unexpected response format.")
+
+    results = payload.get("results", [])
+    metadata = payload.get("metadata") or {}
+    resultset = metadata.get("resultset") or {}
+    return {
+        "provider": "NOAA NCEI Climate Data Online",
+        "dataset_id": dataset_id,
+        "station_id": station_id,
+        "period": {"start": start.isoformat(), "end": end.isoformat()},
+        "results": results,
+        "result_count": len(results),
+        "pagination": {
+            "limit": safe_limit,
+            "offset": 1,
+            "total_count": resultset.get("count"),
+        },
+        "retrieved_at": datetime.now(timezone.utc).isoformat(),
+        "source_url": str(response.url),
+        "method": "station observations returned by NOAA CDO; availability and units depend on the selected station and dataset",
+    }
+
+
 def assess_monthly_completeness(data: dict[str, Any], start_year: int, end_year: int) -> dict[str, Any]:
     """Assess expected monthly observations without treating NASA missing sentinels as measurements."""
     expected = max(0, (end_year - start_year + 1) * 12)

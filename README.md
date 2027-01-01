@@ -1,6 +1,13 @@
 # OurPlanetAnalyzing
 
-> **Status:** production-ready MVP. For new development, use `main`. See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) for the branch/file map.
+> **Status:** engineering prototype. `main` is the current production branch, but deployment health must be verified separately. For new development, use `main`. See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) for the branch/file map and [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) for provider setup.
+
+## Operational status (2026-12-15)
+
+- Latest inspected `main` commit: `f36cbd1` (2026-09-25).
+- GitHub Actions CI for that commit: passed.
+- Azure Container Apps deployment for that commit: failed at the Azure OIDC login step; no application deployment steps ran.
+- The Azure issue requires checking the `azure` GitHub Actions environment secrets and federated identity configuration; no secret values belong in this repository.
 
 ## Quick map
 
@@ -12,6 +19,7 @@
 
 - `app.py` — FastAPI routes and PWA home page.
 - `data_sources.py` — external data providers and data quality.
+- `docs/DATA_SOURCES.md` — provider coverage, NOAA token setup and scientific limitations.
 - `planet_journal.py` — Dziennik Planety.
 - `planet_agent.py` — optional AI agent.
 - `security_guard.py` — deterministic security baseline.
@@ -41,6 +49,8 @@ OurPlanetAnalyzing is a FastAPI application and API for exploring climate, envir
 - `GET /security/status` non-sensitive Security Guard telemetry
 - OpenAPI documentation at `/docs`
 - Live NASA POWER temperature retrieval for Poland, Polish voivodeships, voivodeship-capital cities and Central/Eastern Europe
+- `/sources` provider registry and optional authenticated NOAA NCEI CDO station-data adapter
+- `/sources/noaa/station-data` for explicitly selected NOAA station/date-range queries
 - Automated smoke tests and pytest
 - Docker support
 - Non-root container user and container health check
@@ -120,7 +130,7 @@ NASA POWER temperature data is fetched live for the configured analysis points f
 
 ## Roadmap
 
-1. Add more verified public environmental sources and cross-source comparison.
+1. Wire Copernicus CDS with a configured dataset and credential, then add validated cross-source comparison.
 2. Add explicit data-quality indicators and provenance records.
 3. Replace representative regional points with validated grid/polygon aggregation where appropriate.
 4. Add reproducible visualizations and trend-analysis methods with validation.
