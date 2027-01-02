@@ -285,10 +285,10 @@ async def agent_analyze(
     supplied = x_api_key.encode("utf-8") if x_api_key else b""
     if not hmac.compare_digest(supplied, expected_token.encode("utf-8")):
         record_security_event("auth_failure", "medium", "denied", "POST", "/agent/analyze", 401,
-                              request.client.host if request.client else None)
+                              http_request.client.host if http_request.client else None)
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
     record_security_event("auth_success", "info", "allowed", "POST", "/agent/analyze", 200,
-                          request.client.host if request.client else None)
+                          http_request.client.host if http_request.client else None)
 
     from planet_agent import run_planet_agent
 
