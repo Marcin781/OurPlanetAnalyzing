@@ -63,7 +63,7 @@ def test_planet_agent_rejects_missing_api_key(monkeypatch):
     from fastapi.testclient import TestClient
     from app import app
 
-    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", "test-token")
+    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", "test-token-0123456789-abcdef-0123456789")
     response = TestClient(app).post(
         "/agent/analyze",
         json={"question": "Summarize climate trends"},
@@ -91,12 +91,23 @@ def test_planet_agent_accepts_valid_api_key(monkeypatch):
     async def fake_run_planet_agent(question: str) -> str:
         return "Test answer"
 
-    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", "test-token")
+    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", "test-token-0123456789-abcdef-0123456789")
     monkeypatch.setattr(planet_agent, "run_planet_agent", fake_run_planet_agent)
     response = TestClient(app).post(
         "/agent/analyze",
         json={"question": "Summarize climate trends"},
-        headers={"X-API-Key": "test-token"},
+        headers={"X-API-Key": "test-token-0123456789-abcdef-0123456789"},
     )
     assert response.status_code == 200
     assert response.json() == {"answer": "Test answer"}
+
+def test_planet_agent_rejects_weak_configured_token(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import app
+
+    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", "too-short")
+    response = TestClient(app).post(
+        "/agent/analyze",
+        json={"question": "Summarize climate trends"},
+    )
+    assert response.status_code == 503
