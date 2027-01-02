@@ -66,6 +66,29 @@ async def security_guard_middleware(request: Request, call_next):
                 headers={"Retry-After": str(retry_after)},
                 content={"detail": "Rate limit exceeded; retry later"},
             )
+
+        body = ""
+        if request.method in {"POST", "PUT", "PATCH"} and request.headers.get("content-type", "").lower().startswith(
+            ("application/json", "application/x-www-form-urlencoded", "text/plain")
+        ):
+            raw_body = await request.body()
+            if len(raw_body) > 16 * 1024:
+                return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+            body = raw_body.decode("utf-8", errors="ignore")
+
+        findings = inspect_request(request.url.path, request.url.query, request.method, body)
+        blocking = [finding for finding in findings if finding.action == "block"]
+        if blocking:
+            finding = blocking[0]
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "detail": "Request blocked by Security Guard",
+                    "event_id": finding.event_id,
+                    "category": finding.category,
+                    "severity": finding.severity,
+                },
+            )
     return await call_next(request)
 
 
