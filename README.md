@@ -16,7 +16,7 @@ The Azure deployment workflow uses GitHub Actions OIDC (no client secret). Confi
 - `AZURE_CLIENT_ID` — application (client) ID of the Microsoft Entra app/service principal.
 - `AZURE_TENANT_ID` — Microsoft Entra tenant ID.
 - `AZURE_SUBSCRIPTION_ID` — Azure subscription ID.
-- `OPENAI_API_KEY` — OpenAI API key used by the optional Planet Agent.
+- `OPENAI_API_KEY` — optional OpenAI API key used by the Planet Agent; without it, the core application still deploys and the agent endpoint returns HTTP 503.
 - `PLANET_AGENT_API_TOKEN` — optional; if set, use a random value of at least 32 characters.
 
 In Microsoft Entra ID, add a **federated credential** to the app registration/service principal with:
@@ -79,13 +79,13 @@ OurPlanetAnalyzing is a FastAPI application and API for exploring climate, envir
 
 ## Planet Agent
 
-The Planet Agent uses the OpenAI Agents SDK and defaults to the configured `OPENAI_MODEL` value, currently `gpt-5.6-luna`. It has a deterministic NASA POWER data tool and is instructed to distinguish observations from interpretation, disclose data limitations and avoid inventing measurements or risk scores.
+The Planet Agent uses the OpenAI Agents SDK and defaults to the configured `OPENAI_MODEL` value, currently `gpt-6-luna`. It has a deterministic NASA POWER data tool and is instructed to distinguish observations from interpretation, disclose data limitations and avoid inventing measurements or risk scores.
 
-Set the API key only in the runtime environment; never commit it to GitHub:
+Set the API key only in the runtime environment; never commit it to GitHub. It is optional for the core application; the Planet Agent remains unavailable without it:
 
 ```text
 OPENAI_API_KEY=<your key>
-OPENAI_MODEL=gpt-5.6-luna
+OPENAI_MODEL=gpt-6-luna
 PLANET_AGENT_API_TOKEN=<at-least-32-character-random-token>
 ```
 
