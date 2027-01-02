@@ -24,7 +24,7 @@ def test_service_worker_is_served():
     response = client.get("/sw.js")
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/javascript")
-    assert "ourplanet-v2" in response.text
+    assert "ourplanet-v3" in response.text
 
 
 def test_legnica_environment_endpoint_is_available():
