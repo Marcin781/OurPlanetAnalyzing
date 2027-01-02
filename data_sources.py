@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import math
 from datetime import datetime, timezone
 from typing import Any
 
@@ -20,6 +21,37 @@ class DataSourceError(RuntimeError):
 
 NOAA_CDO_URL = "https://www.ncei.noaa.gov/cdo-web/api/v2/data"
 
+def _validate_coordinates(latitude: float, longitude: float) -> tuple[float, float]:
+    """Reject invalid geographic coordinates before making external requests."""
+    try:
+        lat = float(latitude)
+        lon = float(longitude)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("latitude and longitude must be numeric") from exc
+    if not math.isfinite(lat) or not math.isfinite(lon):
+        raise ValueError("latitude and longitude must be finite numbers")
+    if not -90.0 <= lat <= 90.0:
+        raise ValueError("latitude must be between -90 and 90")
+    if not -180.0 <= lon <= 180.0:
+        raise ValueError("longitude must be between -180 and 180")
+    return lat, lon
+
+
+def _validate_year_range(start_year: int, end_year: int) -> tuple[int, int]:
+    """Bound NASA POWER monthly requests to valid, non-future calendar years."""
+    try:
+        start = int(start_year)
+        end = int(end_year)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("start_year and end_year must be integers") from exc
+    current_year = datetime.now(timezone.utc).year
+    if start < 1981 or end > current_year:
+        raise ValueError(f"years must be between 1981 and {current_year}")
+    if start > end:
+        raise ValueError("start_year must be on or before end_year")
+    if end - start > 50:
+        raise ValueError("requested period must not exceed 51 calendar years")
+    return start, end
 
 async def fetch_noaa_cdo_station_data(
     station_id: str,
@@ -129,6 +161,8 @@ async def fetch_nasa_power_temperature(
     end_year: int,
 ) -> dict[str, Any]:
     """Fetch monthly 2-m air temperature from NASA POWER public API."""
+    latitude, longitude = _validate_coordinates(latitude, longitude)
+    start_year, end_year = _validate_year_range(start_year, end_year)
     params = {
         "parameters": "T2M",
         "community": "RE",
@@ -202,6 +236,9 @@ async def fetch_nasa_power_temperature_points(
 
 async def fetch_open_meteo_forecast(latitude: float, longitude: float, forecast_days: int = 7) -> dict[str, Any]:
     """Fetch a compact current + daily weather forecast from Open-Meteo."""
+    latitude, longitude = _validate_coordinates(latitude, longitude)
+    if not isinstance(forecast_days, int) or isinstance(forecast_days, bool) or not 1 <= forecast_days <= 16:
+        raise ValueError("forecast_days must be an integer between 1 and 16")
     params = {
         "latitude": latitude,
         "longitude": longitude,
@@ -234,8 +271,12 @@ async def fetch_open_meteo_recent_weather(latitude: float, longitude: float, day
     """Fetch recent daily weather used as an indicative mushroom-condition input."""
     from datetime import date, timedelta
 
+    latitude, longitude = _validate_coordinates(latitude, longitude)
+    if not isinstance(days, int) or isinstance(days, bool) or not 1 <= days <= 92:
+        raise ValueError("days must be an integer between 1 and 92")
+
     end = date.today() - timedelta(days=1)
-    start = end - timedelta(days=max(1, days) - 1)
+    start = end - timedelta(days=days - 1)
     params = {
         "latitude": latitude,
         "longitude": longitude,
