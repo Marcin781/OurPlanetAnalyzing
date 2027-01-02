@@ -35,3 +35,26 @@ def test_rate_limits_are_isolated_by_client_and_route():
         limiter.check("client-a", "/agent/analyze", now=100.0)
     assert limiter.check("client-b", "/agent/analyze", now=100.0)[0] is True
     assert limiter.check("client-a", "/status", now=100.0)[0] is True
+
+
+def test_analyze_rejects_oversized_question():
+    from fastapi.testclient import TestClient
+    from app import app
+
+    response = TestClient(app).post(
+        "/analyze",
+        json={"question": "x" * 4001, "output_format": "json"},
+    )
+    assert response.status_code == 422
+
+
+def test_middleware_rejects_oversized_request_body():
+    from fastapi.testclient import TestClient
+    from app import app
+
+    response = TestClient(app).post(
+        "/analyze",
+        content=b"x" * 262145,
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413
