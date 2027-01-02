@@ -1,8 +1,10 @@
+import hmac
 import json
+import os
 from datetime import datetime, timezone
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel, Field
 
@@ -279,8 +281,17 @@ async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
 
 
 @app.post("/agent/analyze", response_model=AgentResponse)
-async def agent_analyze(request: AgentRequest) -> AgentResponse:
-    """Run the Planet Agent; the existing deterministic API remains independent of the API key."""
+async def agent_analyze(
+    request: AgentRequest,
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
+) -> AgentResponse:
+    """Run the paid Planet Agent only for callers with the configured API token."""
+    expected_token = os.getenv("PLANET_AGENT_API_TOKEN")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="Planet Agent authentication is not configured")
+    if not x_api_key or not hmac.compare_digest(x_api_key, expected_token):
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+
     from planet_agent import run_planet_agent
 
     try:
