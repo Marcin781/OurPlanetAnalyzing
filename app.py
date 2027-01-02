@@ -14,6 +14,7 @@ from cities import VOIVODESHIP_CAPITALS
 from security_guard import inspect_request, security_summary
 from security_audit import record_security_event, recent_security_events, security_audit_summary
 from security_controls import rate_limiter
+from request_body_limit import RequestBodyLimitMiddleware
 from planet_journal import build_planet_journal, render_weekly_journal_markdown
 from analysis.trends import build_signal_summary
 
@@ -87,6 +88,9 @@ async def security_guard_middleware(request: Request, call_next):
     response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     return response
+
+
+app.add_middleware(RequestBodyLimitMiddleware, max_body_bytes=16 * 1024)
 
 
 class AnalyzeRequest(BaseModel):
