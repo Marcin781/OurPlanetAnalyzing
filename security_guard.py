@@ -44,9 +44,9 @@ def _normalize(value: str) -> str:
     return re.sub(r"\s+", " ", normalized.lower())
 
 
-def inspect_request(path: str, query: str = "", method: str = "") -> list[SecurityFinding]:
-    """Inspect request target metadata for a small set of high-confidence probes."""
-    target = _normalize(f"{method} {path}?{query}")
+def inspect_request(path: str, query: str = "", method: str = "", body: str = "") -> list[SecurityFinding]:
+    """Inspect request metadata and bounded body text for high-confidence probes."""
+    target = _normalize(f"{method} {path}?{query} {body}")
     findings: list[SecurityFinding] = []
     for category, severity, indicators in RULES:
         if any(indicator in target for indicator in indicators):
