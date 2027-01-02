@@ -41,7 +41,7 @@ def _normalize(value: str) -> str:
         if decoded == normalized:
             break
         normalized = decoded
-    return re.sub(r"\\s+", " ", normalized.lower())
+    return re.sub(r"\s+", " ", normalized.lower())
 
 
 def inspect_request(path: str, query: str = "", method: str = "") -> list[SecurityFinding]:
