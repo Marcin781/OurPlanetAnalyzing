@@ -6,12 +6,15 @@ from __future__ import annotations
 
 import threading
 import time
-from collections import defaultdict, deque
+from collections import OrderedDict, deque
 
 
 class RateLimiter:
-    def __init__(self) -> None:
-        self._events: dict[tuple[str, str], deque[float]] = defaultdict(deque)
+    def __init__(self, max_keys: int = 10_000) -> None:
+        if max_keys < 1:
+            raise ValueError("max_keys must be at least 1")
+        self._max_keys = max_keys
+        self._events: OrderedDict[tuple[str, str], deque[float]] = OrderedDict()
         self._lock = threading.Lock()
 
     @staticmethod
@@ -29,7 +32,14 @@ class RateLimiter:
         current = time.monotonic() if now is None else now
         key = (client_key, path)
         with self._lock:
-            events = self._events[key]
+            events = self._events.get(key)
+            if events is None:
+                if len(self._events) >= self._max_keys:
+                    self._events.popitem(last=False)
+                events = deque()
+                self._events[key] = events
+            else:
+                self._events.move_to_end(key)
             cutoff = current - window
             while events and events[0] <= cutoff:
                 events.popleft()
@@ -37,11 +47,6 @@ class RateLimiter:
                 retry_after = max(1, int(window - (current - events[0]) + 0.999))
                 return False, retry_after
             events.append(current)
-            if len(self._events) > 10_000:
-                stale = [item for item, timestamps in self._events.items()
-                         if not timestamps or timestamps[-1] <= cutoff]
-                for item in stale:
-                    self._events.pop(item, None)
             return True, 0
 
 
