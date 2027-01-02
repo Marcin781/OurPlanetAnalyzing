@@ -24,6 +24,7 @@ def test_source_registry_describes_providers_without_secrets(monkeypatch):
 
 def test_noaa_endpoint_requires_token(monkeypatch):
     monkeypatch.delenv("NOAA_CDO_TOKEN", raising=False)
+    monkeypatch.setenv("NOAA_CDO_ACCESS_TOKEN", "a" * 40)
     response = client.get(
         "/sources/noaa/station-data",
         params={
@@ -31,13 +32,15 @@ def test_noaa_endpoint_requires_token(monkeypatch):
             "start_date": "2025-01-01",
             "end_date": "2025-01-31",
         },
+        headers={"X-API-Key": "a" * 40},
     )
 
     assert response.status_code == 503
     assert "NOAA_CDO_TOKEN" in response.json()["detail"]
 
 
-def test_noaa_endpoint_rejects_reversed_date_range():
+def test_noaa_endpoint_rejects_reversed_date_range(monkeypatch):
+    monkeypatch.setenv("NOAA_CDO_ACCESS_TOKEN", "a" * 40)
     response = client.get(
         "/sources/noaa/station-data",
         params={
@@ -45,6 +48,7 @@ def test_noaa_endpoint_rejects_reversed_date_range():
             "start_date": "2025-02-01",
             "end_date": "2025-01-01",
         },
+        headers={"X-API-Key": "a" * 40},
     )
 
     assert response.status_code == 422
