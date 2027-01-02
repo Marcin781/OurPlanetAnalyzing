@@ -1,3 +1,5 @@
+import pytest
+
 from data_sources import assess_monthly_completeness
 
 
