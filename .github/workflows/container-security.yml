@@ -1,0 +1,72 @@
+name: Container build and vulnerability scan
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Build and scan container image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build container image
+        run: docker build --pull --tag ourplanet-analyzing:ci .
+
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: ourplanet-analyzing:ci
+          format: json
+          output: trivy-results.json
+          exit-code: "0"
+          ignore-unfixed: true
+          vuln-type: os,library
+          severity: CRITICAL,HIGH
+
+      - name: Print vulnerability details and enforce policy
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+
+          report = json.loads(Path("trivy-results.json").read_text(encoding="utf-8"))
+          findings = []
+          for result in report.get("Results") or []:
+              for vuln in result.get("Vulnerabilities") or []:
+                  findings.append({
+                      "target": result.get("Target"),
+                      "type": result.get("Type"),
+                      "id": vuln.get("VulnerabilityID"),
+                      "package": vuln.get("PkgName"),
+                      "installed": vuln.get("InstalledVersion"),
+                      "fixed": vuln.get("FixedVersion"),
+                      "severity": vuln.get("Severity"),
+                      "status": vuln.get("Status"),
+                  })
+          for finding in findings:
+              print(json.dumps(finding, ensure_ascii=False))
+          blocking = [
+              item for item in findings
+              if item["severity"] in {"HIGH", "CRITICAL"} and item["fixed"]
+          ]
+          print(f"Vulnerability findings: {len(findings)}; fixable HIGH/CRITICAL: {len(blocking)}")
+          if blocking:
+              raise SystemExit(1)
+          PY
+
+      - name: Upload Trivy report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-image-report
+          path: trivy-results.json
+          if-no-files-found: ignore
+          retention-days: 14
