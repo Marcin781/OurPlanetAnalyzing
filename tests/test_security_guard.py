@@ -1,7 +1,9 @@
+from concurrent.futures import ThreadPoolExecutor
+
 from fastapi.testclient import TestClient
 
 from app import app
-from security_guard import inspect_request
+from security_guard import inspect_request, security_summary
 
 
 client = TestClient(app)
@@ -45,3 +47,17 @@ def test_oversized_api_body_is_rejected_before_validation():
         headers={"content-type": "application/json"},
     )
     assert response.status_code == 413
+
+
+def test_security_guard_counter_is_thread_safe():
+    before = security_summary()["events"].get("xss", 0)
+
+    def inspect_once(_):
+        return inspect_request("/status", "", "GET", "<script>alert(1)</script>")
+
+    with ThreadPoolExecutor(max_workers=12) as executor:
+        results = list(executor.map(inspect_once, range(250)))
+
+    assert all(len(findings) == 1 for findings in results)
+    after = security_summary()["events"]["xss"]
+    assert after - before == 250
