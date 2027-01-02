@@ -170,3 +170,15 @@ def test_rate_limiter_rejects_non_positive_key_capacity():
 
     with pytest.raises(ValueError, match="max_keys must be at least 1"):
         RateLimiter(max_keys=0)
+
+
+def test_security_response_headers_are_set():
+    from fastapi.testclient import TestClient
+    from app import app
+
+    response = TestClient(app).get("/status")
+    assert response.status_code == 200
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["x-frame-options"] == "DENY"
+    assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
+    assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
