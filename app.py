@@ -81,7 +81,12 @@ async def security_guard_middleware(request: Request, call_next):
             record_security_event(finding.category, finding.severity, "blocked", request.method, request.url.path, 403, client_key)
             return JSONResponse(status_code=403, content={"detail": "Request blocked by Security Guard",
                 "event_id": finding.event_id, "category": finding.category, "severity": finding.severity})
-    return await call_next(request)
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
 
 
 class AnalyzeRequest(BaseModel):
