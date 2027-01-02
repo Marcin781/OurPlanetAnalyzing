@@ -26,6 +26,33 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Validate deployment configuration
+        env:
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          PLANET_AGENT_API_TOKEN: ${{ secrets.PLANET_AGENT_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID OPENAI_API_KEY; do
+            if [ -z "${!name:-}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf '::error::Missing required secrets in GitHub Actions environment "azure": %s\n' "${missing[*]}"
+            echo "Configure them under Settings > Environments > azure > Environment secrets."
+            exit 1
+          fi
+          if [ -n "$PLANET_AGENT_API_TOKEN" ] && [ "${#PLANET_AGENT_API_TOKEN}" -lt 32 ]; then
+            echo "::error::PLANET_AGENT_API_TOKEN must contain at least 32 characters when configured."
+            exit 1
+          fi
+          echo "Required deployment secrets are present; secret values were not printed."
+
       - name: Azure login with OIDC
         uses: azure/login@v2
         with:
@@ -60,13 +87,11 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PLANET_AGENT_API_TOKEN: ${{ secrets.PLANET_AGENT_API_TOKEN }}
         run: |
-          test -n "$OPENAI_API_KEY"
           az containerapp secret set \
             --name "$CONTAINER_APP" \
             --resource-group "$RESOURCE_GROUP" \
             --secrets openai-api-key="$OPENAI_API_KEY"
           if [ -n "$PLANET_AGENT_API_TOKEN" ]; then
-            test "${#PLANET_AGENT_API_TOKEN}" -ge 32
             az containerapp secret set \
               --name "$CONTAINER_APP" \
               --resource-group "$RESOURCE_GROUP" \

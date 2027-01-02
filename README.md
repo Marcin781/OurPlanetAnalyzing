@@ -2,12 +2,32 @@
 
 > **Status:** engineering prototype. `main` is the current production branch, but deployment health must be verified separately. For new development, use `main`. See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) for the branch/file map and [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) for provider setup.
 
-## Operational status (2026-12-15)
+## Operational status (2027-01-02)
 
-- Latest inspected `main` commit: `f36cbd1` (2026-09-25).
-- GitHub Actions CI for that commit: passed.
-- Azure Container Apps deployment for that commit: failed at the Azure OIDC login step; no application deployment steps ran.
-- The Azure issue requires checking the `azure` GitHub Actions environment secrets and federated identity configuration; no secret values belong in this repository.
+- Security hardening phases 1–5 have been merged to `main`; the normal application CI passed for the latest security changes.
+- Azure deployment has not yet been verified. Earlier runs stopped at Azure OIDC login because the required identity secrets/federated credential were not configured correctly.
+- The deployment workflow now checks required secrets before attempting Azure login and prints actionable setup guidance without exposing secret values.
+- No production deployment is claimed until the Azure workflow and the live `/status` check both pass.
+
+## Azure OIDC setup
+
+The Azure deployment workflow uses GitHub Actions OIDC (no client secret). Configure the following as **Environment secrets** in GitHub under **Settings → Environments → azure**:
+
+- `AZURE_CLIENT_ID` — application (client) ID of the Microsoft Entra app/service principal.
+- `AZURE_TENANT_ID` — Microsoft Entra tenant ID.
+- `AZURE_SUBSCRIPTION_ID` — Azure subscription ID.
+- `OPENAI_API_KEY` — OpenAI API key used by the optional Planet Agent.
+- `PLANET_AGENT_API_TOKEN` — optional; if set, use a random value of at least 32 characters.
+
+In Microsoft Entra ID, add a **federated credential** to the app registration/service principal with:
+
+- Issuer: `https://token.actions.githubusercontent.com`
+- Subject: `repo:Marcin781/OurPlanetAnalyzing:environment:azure`
+- Audience: `api://AzureADTokenExchange`
+
+Assign the service principal an Azure role with the permissions required to create/update the resource group and Azure Container Apps resources (for a first deployment, an appropriately scoped Contributor assignment is commonly used). The subscription must have the required providers available. Do not put credential values in source control or paste them into chat.
+
+If the preflight step reports missing secrets, add them to the `azure` environment, not only to repository-level secrets. If OIDC still fails after the values are present, verify the federated credential issuer, subject and audience exactly; also confirm that the service principal has an appropriate role assignment on the target subscription/resource group.
 
 ## Quick map
 
