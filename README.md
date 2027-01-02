@@ -65,10 +65,10 @@ Set the API key only in the runtime environment; never commit it to GitHub:
 ```text
 OPENAI_API_KEY=<your key>
 OPENAI_MODEL=gpt-5.6-luna
-PLANET_AGENT_API_TOKEN=<separate-long-random-token>
+PLANET_AGENT_API_TOKEN=<at-least-32-character-random-token>
 ```
 
-`PLANET_AGENT_API_TOKEN` protects the paid `/agent/analyze` endpoint. Send it in the `X-API-Key` request header. If the token is not configured, the endpoint fails closed with HTTP 503; missing or invalid caller tokens receive HTTP 401. Keep both secrets in the hosting provider's secret/environment settings, never in source control. The deterministic `/analyze` endpoint remains public for the browser interface.
+`PLANET_AGENT_API_TOKEN` protects the paid `/agent/analyze` endpoint. Use a randomly generated value of at least 32 characters and send it in the `X-API-Key` request header. If the token is missing or shorter than 32 characters, the endpoint fails closed with HTTP 503; missing or invalid caller tokens receive HTTP 401. Keep both secrets in the hosting provider's secret/environment settings, never in source control. The deterministic `/analyze` endpoint remains public for the browser interface.
 
 ## Security Guard
 
