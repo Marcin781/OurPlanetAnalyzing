@@ -1,9 +1,20 @@
 {
+  "id": "/",
   "name": "OurPlanetAnalyzing — Dziennik Planety",
   "short_name": "Dziennik Planety",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
   "background_color": "#eef4f2",
   "theme_color": "#10201d",
-  "description": "Source-aware climate and environmental journal."
+  "description": "Source-aware climate and environmental journal.",
+  "lang": "pl",
+  "icons": [
+    {
+      "src": "/icons/planet.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }
