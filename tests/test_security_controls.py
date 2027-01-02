@@ -148,3 +148,25 @@ def test_security_events_endpoint_returns_redacted_events(monkeypatch):
     assert len(response.json()["events"]) == 1
     assert "192.0.2.10" not in response.text
     assert "client_fingerprint" in response.json()["events"][0]
+
+
+def test_rate_limiter_bounds_tracked_client_keys_with_lru_eviction():
+    limiter = RateLimiter(max_keys=2)
+
+    assert limiter.check("client-a", "/agent/analyze", now=100.0)[0] is True
+    assert limiter.check("client-b", "/agent/analyze", now=100.0)[0] is True
+    # Touch client-a so client-b becomes the least-recently-used entry.
+    assert limiter.check("client-a", "/agent/analyze", now=101.0)[0] is True
+    assert limiter.check("client-c", "/agent/analyze", now=101.0)[0] is True
+
+    assert len(limiter._events) == 2
+    assert ("client-a", "/agent/analyze") in limiter._events
+    assert ("client-b", "/agent/analyze") not in limiter._events
+    assert ("client-c", "/agent/analyze") in limiter._events
+
+
+def test_rate_limiter_rejects_non_positive_key_capacity():
+    import pytest
+
+    with pytest.raises(ValueError, match="max_keys must be at least 1"):
+        RateLimiter(max_keys=0)
