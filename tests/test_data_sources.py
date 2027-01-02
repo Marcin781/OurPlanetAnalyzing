@@ -61,3 +61,39 @@ def test_mushroom_conditions_explain_inputs():
     assert result["level"] in {"słabe", "umiarkowane", "sprzyjające"}
     assert len(result["reasons"]) >= 3
     assert "orientacyjny" in result["warning"]
+
+def test_nasa_power_rejects_invalid_coordinates_before_network_call():
+    import pytest
+    from data_sources import fetch_nasa_power_temperature
+    import asyncio
+    with pytest.raises(ValueError, match="latitude must be between"):
+        asyncio.run(fetch_nasa_power_temperature(91, 15, 2019, 2025))
+
+
+def test_nasa_power_rejects_future_or_reversed_years():
+    import pytest
+    from datetime import datetime, timezone
+    from data_sources import fetch_nasa_power_temperature
+    import asyncio
+    with pytest.raises(ValueError, match="on or before"):
+        asyncio.run(fetch_nasa_power_temperature(50, 15, 2025, 2019))
+    with pytest.raises(ValueError, match="years must be between"):
+        asyncio.run(fetch_nasa_power_temperature(50, 15, 1980, datetime.now(timezone.utc).year))
+
+
+def test_open_meteo_forecast_validates_coordinates_and_days():
+    import pytest
+    from data_sources import fetch_open_meteo_forecast
+    import asyncio
+    with pytest.raises(ValueError, match="forecast_days"):
+        asyncio.run(fetch_open_meteo_forecast(50, 15, 0))
+    with pytest.raises(ValueError, match="longitude"):
+        asyncio.run(fetch_open_meteo_forecast(50, 181, 7))
+
+
+def test_open_meteo_archive_limits_requested_history():
+    import pytest
+    from data_sources import fetch_open_meteo_recent_weather
+    import asyncio
+    with pytest.raises(ValueError, match="days"):
+        asyncio.run(fetch_open_meteo_recent_weather(50, 15, 365))
