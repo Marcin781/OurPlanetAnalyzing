@@ -387,12 +387,18 @@ def security_status() -> dict:
 
 
 @app.get("/security/events")
-def security_events(limit: int = 50, x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> dict:
+def security_events(request: Request, limit: int = 50, x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> dict:
     """Return recent redacted security events to an authenticated operator."""
     expected_token = os.getenv("PLANET_AGENT_API_TOKEN")
     supplied = x_api_key.encode("utf-8") if x_api_key else b""
-    if not expected_token or len(expected_token) < 32 or not hmac.compare_digest(supplied, expected_token.encode("utf-8")):
+    client_host = request.client.host if request.client else None
+    if not expected_token or len(expected_token) < 32:
+        record_security_event("security_events_auth_misconfigured", "high", "denied", "GET", "/security/events", 503, client_host)
+        raise HTTPException(status_code=503, detail="Security event access is not configured securely")
+    if not hmac.compare_digest(supplied, expected_token.encode("utf-8")):
+        record_security_event("security_events_auth_failure", "medium", "denied", "GET", "/security/events", 401, client_host)
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    record_security_event("security_events_auth_success", "info", "allowed", "GET", "/security/events", 200, client_host)
     return {"events": recent_security_events(limit), "audit": security_audit_summary()}
 
 
