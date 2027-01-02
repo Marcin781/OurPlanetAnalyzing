@@ -40,19 +40,29 @@ jobs:
           from pathlib import Path
 
           report = json.loads(Path("pip-audit-report.json").read_text(encoding="utf-8"))
-          vulnerabilities = [
-              item
-              for dependency in report
-              for item in dependency.get("vulns", [])
-          ]
-          print(f"Audited dependencies: {len(report)}")
-          print(f"Known vulnerabilities: {len(vulnerabilities)}")
-          for dependency in report:
+          if isinstance(report, dict):
+              dependencies = report.get("dependencies", [])
+          elif isinstance(report, list):
+              dependencies = report
+          else:
+              raise SystemExit("Unexpected pip-audit JSON structure")
+
+          vulnerabilities = []
+          for dependency in dependencies:
+              if not isinstance(dependency, dict):
+                  continue
               for vuln in dependency.get("vulns", []):
-                  print(
-                      f"- {dependency.get('name')} {dependency.get('version')}: "
-                      f"{vuln.get('id')} (fix: {', '.join(vuln.get('fix_versions', [])) or 'not available'})"
-                  )
+                  if isinstance(vuln, dict):
+                      vulnerabilities.append((dependency, vuln))
+
+          print(f"Audited dependencies: {len(dependencies)}")
+          print(f"Known vulnerabilities: {len(vulnerabilities)}")
+          for dependency, vuln in vulnerabilities:
+              fixes = vuln.get("fix_versions") or []
+              print(
+                  f"- {dependency.get('name')} {dependency.get('version')}: "
+                  f"{vuln.get('id')} (fix: {', '.join(fixes) or 'not available'})"
+              )
           PY
 
       - name: Upload audit report
