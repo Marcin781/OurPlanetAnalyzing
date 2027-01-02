@@ -84,7 +84,6 @@ def test_planet_agent_fails_closed_when_token_is_not_configured(monkeypatch):
 
 
 def test_planet_agent_accepts_valid_api_key(monkeypatch):
-    import asyncio
     import planet_agent
     from fastapi.testclient import TestClient
     from app import app
