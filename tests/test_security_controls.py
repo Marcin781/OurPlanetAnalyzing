@@ -58,3 +58,56 @@ def test_middleware_rejects_oversized_request_body():
         headers={"content-type": "application/json"},
     )
     assert response.status_code == 413
+
+def test_planet_agent_rejects_missing_api_key(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import app
+
+    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", "test-token-0123456789-abcdef-0123456789")
+    response = TestClient(app).post(
+        "/agent/analyze",
+        json={"question": "Summarize climate trends"},
+    )
+    assert response.status_code == 401
+
+
+def test_planet_agent_fails_closed_when_token_is_not_configured(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import app
+
+    monkeypatch.delenv("PLANET_AGENT_API_TOKEN", raising=False)
+    response = TestClient(app).post(
+        "/agent/analyze",
+        json={"question": "Summarize climate trends"},
+    )
+    assert response.status_code == 503
+
+
+def test_planet_agent_accepts_valid_api_key(monkeypatch):
+    import planet_agent
+    from fastapi.testclient import TestClient
+    from app import app
+
+    async def fake_run_planet_agent(question: str) -> str:
+        return "Test answer"
+
+    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", "test-token-0123456789-abcdef-0123456789")
+    monkeypatch.setattr(planet_agent, "run_planet_agent", fake_run_planet_agent)
+    response = TestClient(app).post(
+        "/agent/analyze",
+        json={"question": "Summarize climate trends"},
+        headers={"X-API-Key": "test-token-0123456789-abcdef-0123456789"},
+    )
+    assert response.status_code == 200
+    assert response.json() == {"answer": "Test answer"}
+
+def test_planet_agent_rejects_weak_configured_token(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import app
+
+    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", "too-short")
+    response = TestClient(app).post(
+        "/agent/analyze",
+        json={"question": "Summarize climate trends"},
+    )
+    assert response.status_code == 503

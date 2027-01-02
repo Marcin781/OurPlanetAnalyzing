@@ -44,7 +44,7 @@ OurPlanetAnalyzing is a FastAPI application and API for exploring climate, envir
 - Web interface at `/`
 - `POST /analyze` for deterministic topic analysis
 - `POST /generate-report` for JSON or Markdown reports
-- `POST /agent/analyze` for the Planet Agent
+- `POST /agent/analyze` for the Planet Agent (requires `X-API-Key`)
 - `GET /status` health/status endpoint
 - `GET /security/status` non-sensitive Security Guard telemetry
 - OpenAPI documentation at `/docs`
@@ -65,13 +65,16 @@ Set the API key only in the runtime environment; never commit it to GitHub:
 ```text
 OPENAI_API_KEY=<your key>
 OPENAI_MODEL=gpt-5.6-luna
+PLANET_AGENT_API_TOKEN=<at-least-32-character-random-token>
 ```
+
+`PLANET_AGENT_API_TOKEN` protects the paid `/agent/analyze` endpoint. Use a randomly generated value of at least 32 characters and send it in the `X-API-Key` request header. If the token is missing or shorter than 32 characters, the endpoint fails closed with HTTP 503; missing or invalid caller tokens receive HTTP 401. Keep both secrets in the hosting provider's secret/environment settings, never in source control. The deterministic `/analyze` endpoint remains public for the browser interface.
 
 ## Security Guard
 
 The application includes a defensive, deterministic request guard. It can block a limited set of high-confidence probes such as path traversal, common XSS/SQL-injection patterns, selected SSRF indicators and selected command-injection probes.
 
-The guard is intentionally **not** described as protection against every known attack. It is a baseline layer. Production hardening should also include TLS/WAF/rate limiting at the edge, strong authentication and authorization, dependency/container scanning, secret management, centralized immutable logs, alerting, backups and incident-response procedures.
+The guard is intentionally **not** described as protection against every known attack. It is a baseline layer. Production hardening should also include TLS/WAF/rate limiting at the edge, authentication for other privileged endpoints where required, dependency/container scanning, secret management, centralized immutable logs, alerting, backups and incident-response procedures.
 
 The Security Guard does not give an AI model direct destructive control over the application. Security decisions are bounded by deterministic policy.
 
