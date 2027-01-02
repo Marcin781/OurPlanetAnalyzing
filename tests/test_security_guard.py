@@ -27,3 +27,21 @@ def test_security_status_is_non_sensitive():
     payload = response.json()
     assert payload["enabled"] is True
     assert payload["mode"] == "deterministic_guard"
+
+
+def test_sql_injection_in_json_body_is_blocked():
+    response = client.post(
+        "/analyze",
+        json={"question": "show me union select secret data", "output_format": "json"},
+    )
+    assert response.status_code == 403
+    assert response.json()["category"] == "sql_injection"
+
+
+def test_oversized_api_body_is_rejected_before_validation():
+    response = client.post(
+        "/analyze",
+        content='{"question":"' + ("x" * (17 * 1024)) + '"}',
+        headers={"content-type": "application/json"},
+    )
+    assert response.status_code == 413

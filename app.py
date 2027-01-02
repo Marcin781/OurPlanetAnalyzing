@@ -10,6 +10,7 @@ from data_sources import DataSourceError, fetch_nasa_power_temperature, fetch_na
 from regions import CENTRAL_EASTERN_EUROPE, POLISH_VOIVODESHIPS
 from cities import VOIVODESHIP_CAPITALS
 from security_guard import inspect_request, security_summary
+from security_controls import rate_limiter
 from planet_journal import build_planet_journal, render_weekly_journal_markdown
 from analysis.trends import build_signal_summary
 
@@ -33,9 +34,49 @@ def service_worker():
 
 @app.middleware("http")
 async def security_guard_middleware(request: Request, call_next):
-    """Apply deterministic, high-confidence request blocking before routing."""
+    """Apply request-target checks, payload-size guardrails and route throttling."""
     if request.method != "OPTIONS":
         findings = inspect_request(request.url.path, request.url.query, request.method)
+        blocking = [finding for finding in findings if finding.action == "block"]
+        if blocking:
+            finding = blocking[0]
+            return JSONResponse(
+                status_code=403,
+                content={
+                    "detail": "Request blocked by Security Guard",
+                    "event_id": finding.event_id,
+                    "category": finding.category,
+                    "severity": finding.severity,
+                },
+            )
+
+        content_length = request.headers.get("content-length")
+        if content_length:
+            try:
+                if int(content_length) > 262144:
+                    return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+            except ValueError:
+                return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length"})
+
+        client_key = request.client.host if request.client else "unknown"
+        allowed, retry_after = rate_limiter.check(client_key, request.url.path)
+        if not allowed:
+            return JSONResponse(
+                status_code=429,
+                headers={"Retry-After": str(retry_after)},
+                content={"detail": "Rate limit exceeded; retry later"},
+            )
+
+        body = ""
+        if request.method in {"POST", "PUT", "PATCH"} and request.headers.get("content-type", "").lower().startswith(
+            ("application/json", "application/x-www-form-urlencoded", "text/plain")
+        ):
+            raw_body = await request.body()
+            if len(raw_body) > 16 * 1024:
+                return JSONResponse(status_code=413, content={"detail": "Request body too large"})
+            body = raw_body.decode("utf-8", errors="ignore")
+
+        findings = inspect_request(request.url.path, request.url.query, request.method, body)
         blocking = [finding for finding in findings if finding.action == "block"]
         if blocking:
             finding = blocking[0]
@@ -52,7 +93,7 @@ async def security_guard_middleware(request: Request, call_next):
 
 
 class AnalyzeRequest(BaseModel):
-    question: str = Field(..., min_length=3, examples=["Jak zmieniala sie temperatura w Polsce i wojewodztwach?"], description="Pytanie lub temat analizy dotyczacy stanu planety.")
+    question: str = Field(..., min_length=3, max_length=4000, examples=["Jak zmieniala sie temperatura w Polsce i wojewodztwach?"], description="Pytanie lub temat analizy dotyczacy stanu planety.")
     output_format: Literal["json", "markdown"] = Field("json")
 
 
