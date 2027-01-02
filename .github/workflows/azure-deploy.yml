@@ -34,7 +34,7 @@ jobs:
         run: |
           set -euo pipefail
           missing=()
-          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID OPENAI_API_KEY; do
+          for name in AZURE_CLIENT_ID AZURE_TENANT_ID AZURE_SUBSCRIPTION_ID; do
             if [ -z "${!name:-}" ]; then
               missing+=("$name")
             fi
@@ -84,10 +84,14 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           PLANET_AGENT_API_TOKEN: ${{ secrets.PLANET_AGENT_API_TOKEN }}
         run: |
-          az containerapp secret set \
-            --name "$CONTAINER_APP" \
-            --resource-group "$RESOURCE_GROUP" \
-            --secrets openai-api-key="$OPENAI_API_KEY"
+          if [ -n "$OPENAI_API_KEY" ]; then
+            az containerapp secret set \
+              --name "$CONTAINER_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --secrets openai-api-key="$OPENAI_API_KEY"
+          else
+            echo "OPENAI_API_KEY is not configured; Planet Agent will remain unavailable (503)."
+          fi
           if [ -n "$PLANET_AGENT_API_TOKEN" ]; then
             az containerapp secret set \
               --name "$CONTAINER_APP" \
@@ -97,8 +101,7 @@ jobs:
               --name "$CONTAINER_APP" \
               --resource-group "$RESOURCE_GROUP" \
               --set-env-vars \
-                OPENAI_MODEL=gpt-5.6-luna \
-                OPENAI_API_KEY=secretref:openai-api-key \
+                OPENAI_MODEL=gpt-6-luna \
                 PLANET_AGENT_API_TOKEN=secretref:planet-agent-api-token
           else
             echo "PLANET_AGENT_API_TOKEN is not configured; /agent/analyze will remain disabled."
@@ -106,8 +109,14 @@ jobs:
               --name "$CONTAINER_APP" \
               --resource-group "$RESOURCE_GROUP" \
               --set-env-vars \
-                OPENAI_MODEL=gpt-5.6-luna \
-                OPENAI_API_KEY=secretref:openai-api-key
+                OPENAI_MODEL=gpt-6-luna \
+                
+          fi
+          if [ -n "$OPENAI_API_KEY" ]; then
+            az containerapp update \
+              --name "$CONTAINER_APP" \
+              --resource-group "$RESOURCE_GROUP" \
+              --set-env-vars OPENAI_API_KEY=secretref:openai-api-key
           fi
 
       - name: Verify deployment
