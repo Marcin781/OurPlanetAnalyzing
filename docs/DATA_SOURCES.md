@@ -14,8 +14,9 @@ This document distinguishes live adapters from planned integrations. A provider 
 
 1. Request a free CDO API token from the official [NOAA NCEI token page](https://www.ncei.noaa.gov/cdo-web/token).
 2. Store it as the `NOAA_CDO_TOKEN` environment secret in the hosting platform. Never commit it to Git.
-3. Check `GET /sources` for `noaa-cdo.status = configured`.
-4. Query `GET /sources/noaa/station-data?station_id=...&start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` using a station identifier that exists in the selected NOAA dataset.
+3. Create a separate random caller-access token of at least 32 characters and store it as `NOAA_CDO_ACCESS_TOKEN`. This protects the application endpoint; it is not the NOAA provider token.
+4. Check `GET /sources` for `noaa-cdo.status = configured`.
+5. Query `GET /sources/noaa/station-data?station_id=...&start_date=YYYY-MM-DD&end_date=YYYY-MM-DD` using a station identifier that exists in the selected NOAA dataset, and send the caller-access token in the `X-API-Key` header.
 
 The adapter uses the NOAA CDO v2 `/data` endpoint and sends the token in an HTTP header. It returns station observations, provider, dataset, requested period, pagination metadata, retrieval time, and source URL. The API response is not converted into a Polish regional climate average. NOAA CDO's station and dataset coverage must be checked before interpreting results.
 
@@ -29,7 +30,7 @@ The adapter uses the NOAA CDO v2 `/data` endpoint and sends the token in an HTTP
 ## API
 
 - `GET /sources` — provider registry and safe configuration status; never returns secret values.
-- `GET /sources/noaa/station-data` — NOAA station observations. Requires `station_id`, `start_date`, and `end_date`; `dataset_id` defaults to `GHCND`, and `limit` is capped at 1000.
+- `GET /sources/noaa/station-data` — NOAA station observations. Requires `station_id`, `start_date`, and `end_date`; `dataset_id` defaults to `GHCND`, `limit` is capped at 1000, and callers must authenticate with `NOAA_CDO_ACCESS_TOKEN` via `X-API-Key`.
 
 ## Scientific interpretation and data quality
 

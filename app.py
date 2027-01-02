@@ -506,8 +506,17 @@ async def noaa_station_data(
     end_date: str,
     dataset_id: str = "GHCND",
     limit: int = 1000,
+    x_api_key: str | None = Header(default=None, alias="X-API-Key"),
 ) -> dict:
-    """Fetch NOAA CDO records for a caller-selected station and date range."""
+    """Fetch NOAA CDO records for an authenticated caller-selected station."""
+    access_token = os.getenv("NOAA_CDO_ACCESS_TOKEN")
+    if not access_token or len(access_token) < 32:
+        record_security_event("noaa_access_misconfigured", "high", "denied", "GET", "/sources/noaa/station-data", 503)
+        raise HTTPException(status_code=503, detail="NOAA station API access is not configured securely")
+    supplied = x_api_key.encode("utf-8") if x_api_key else b""
+    if not hmac.compare_digest(supplied, access_token.encode("utf-8")):
+        record_security_event("noaa_access_failure", "medium", "denied", "GET", "/sources/noaa/station-data", 401)
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
     try:
         return await fetch_noaa_cdo_station_data(
             station_id=station_id,
