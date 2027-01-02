@@ -182,3 +182,19 @@ def test_security_response_headers_are_set():
     assert response.headers["x-frame-options"] == "DENY"
     assert response.headers["referrer-policy"] == "strict-origin-when-cross-origin"
     assert response.headers["permissions-policy"] == "camera=(), microphone=(), geolocation=()"
+
+
+def test_planet_agent_returns_service_unavailable_without_openai_key(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import app
+
+    token = "test-token-0123456789-abcdef-0123456789"
+    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", token)
+    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+    response = TestClient(app).post(
+        "/agent/analyze",
+        json={"question": "Summarize climate trends"},
+        headers={"X-API-Key": token},
+    )
+    assert response.status_code == 503
+    assert response.json()["detail"] == "OPENAI_API_KEY is not configured"
