@@ -51,14 +51,15 @@ The command builds the Docker image from the repository, creates/uses the Contai
 
 ### GitHub Actions deployment
 
-The repository also contains `.github/workflows/azure-deploy.yml`. It runs on pushes to `main` and can also be started manually with `workflow_dispatch`. Render remains the primary deployment target; Azure is secondary.
+The repository also contains `.github/workflows/azure-deploy.yml`. It is **manual-only** (`workflow_dispatch`) so Azure resources are not created or updated automatically by a push. Render remains the primary deployment target; Azure is secondary.
 
 Before enabling or relying on this workflow, configure a GitHub Actions environment named `azure` with these secrets:
 
 - `AZURE_CLIENT_ID`
 - `AZURE_TENANT_ID`
 - `AZURE_SUBSCRIPTION_ID`
-- `OPENAI_API_KEY`
+- `OPENAI_API_KEY` (optional; the core application can deploy without it)
+- `PLANET_AGENT_API_TOKEN` (optional; at least 32 characters and only enabled when the OpenAI key is also configured)
 
 The Azure identity should use GitHub OIDC/federated credentials and only the minimum required permissions for the resource group. The workflow stores the OpenAI key as an Azure Container Apps secret and exposes it to the application through `secretref`; the key is never written to the repository.
 
@@ -74,9 +75,9 @@ Do not configure only the branch subject `repo:Marcin781/OurPlanetAnalyzing:ref:
 
 ### Current deployment check (2026-12-15)
 
-The latest inspected run for commit `f36cbd1` (2026-09-25) passed the CI workflow, but the Azure deployment workflow failed during **Azure login with OIDC**. All later deployment steps were skipped. This points to an Azure/GitHub identity configuration issue rather than a failed application build.
+The latest inspected Azure deployment attempt (2027-01-02) stopped at configuration preflight because the three Azure OIDC identity secrets were missing. The application was not deployed and no Azure resources were created by that attempt.
 
-Verify that the `azure` GitHub Actions environment contains the three Azure identity secrets above and that the federated credential matches the issuer, audience, repository, and environment-qualified subject shown above. Do not copy secret values into issues, logs, or repository files. Re-run deployment only after that configuration is corrected.
+Verify that the `azure` GitHub Actions environment contains the three Azure identity secrets above and that the federated credential matches the issuer, audience, repository, and environment-qualified subject shown above. Do not copy secret values into issues, logs, or repository files. The workflow now preflights these settings before login.
 
 ### Key Vault
 
@@ -86,7 +87,7 @@ Key Vault can be added as a later hardening step once the Azure identity and Con
 
 The public data endpoints do not require credentials. The Planet Agent requires the OpenAI API key at runtime.
 
-- `OPENAI_MODEL=gpt-5.6-luna`
+- `OPENAI_MODEL=gpt-6-luna`
 - `OPENAI_API_KEY` — stored as an Azure Container Apps secret
 
 Never commit an API key to GitHub or put it in source code or chat.

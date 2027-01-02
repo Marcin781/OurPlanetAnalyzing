@@ -1,14 +1,25 @@
-FROM python:3.12-slim
+FROM debian:trixie-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
+    PIP_NO_CACHE_DIR=1 \
+    PATH="/opt/venv/bin:$PATH"
 
 WORKDIR /app
 
+# Use Debian's maintained Python runtime and an isolated virtual environment.
+RUN apt-get update \
+    && apt-get upgrade -y \
+    && apt-get install -y --no-install-recommends python3 python3-pip python3-venv ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN python3 -m venv /opt/venv
+
 COPY requirements.txt .
 RUN python -m pip install --upgrade pip \
-    && python -m pip install -r requirements.txt
+    && python -m pip install -r requirements.txt \
+    && python -m pip uninstall -y pip setuptools \
+    && python -c "import importlib.util; assert importlib.util.find_spec('pip') is None; assert importlib.util.find_spec('setuptools') is None"
 
 COPY app.py .
 COPY planet_agent.py .
@@ -19,6 +30,7 @@ COPY data_sources.py .
 COPY security_guard.py .
 COPY security_controls.py .
 COPY security_audit.py .
+COPY request_body_limit.py .
 COPY regions.py .
 COPY cities.py .
 COPY analysis ./analysis

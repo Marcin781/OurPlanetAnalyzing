@@ -1,6 +1,6 @@
 # OurPlanetAnalyzing
 
-> **Status:** engineering prototype. `main` is the current production branch, but deployment health must be verified separately. For new development, use `main`. See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) for the branch/file map and [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) for provider setup.
+> **Status:** engineering prototype. `main` is the primary development and release branch; no live deployment is currently verified. For new development, use `main`. See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) for the branch/file map and [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) for provider setup.
 
 ## Operational status (2027-01-02)
 
@@ -31,7 +31,7 @@ If the preflight step reports missing secrets, add them to the `azure` environme
 
 ## Quick map
 
-- `main` — **current production branch**.
+- `main` — primary development and release branch (live deployment not verified).
 - `planet-dashboard-mvp` — legacy Dziennik Planety/PostgreSQL branch, retained for history and database recovery.
 - `codex/*`, `audit-*`, `refactor-*` — historical development branches; do not use for new features.
 
