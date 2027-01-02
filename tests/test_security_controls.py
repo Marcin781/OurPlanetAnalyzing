@@ -111,3 +111,40 @@ def test_planet_agent_rejects_weak_configured_token(monkeypatch):
         json={"question": "Summarize climate trends"},
     )
     assert response.status_code == 503
+
+
+def test_security_audit_redacts_client_and_bounds_event_history():
+    from security_audit import recent_security_events, record_security_event, security_audit_summary
+
+    for _ in range(510):
+        record_security_event("test_event", "medium", "denied", "POST", "/test", 401, "192.0.2.10")
+    events = recent_security_events(500)
+    assert len(events) == 100
+    assert security_audit_summary()["capacity"] == 500
+    assert "192.0.2.10" not in str(events)
+    assert all("body" not in event and "api_key" not in event for event in events)
+    assert all(event["client_fingerprint"] for event in events)
+
+
+def test_security_events_endpoint_requires_operator_token(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import app
+
+    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", "test-token-0123456789-abcdef-0123456789")
+    response = TestClient(app).get("/security/events")
+    assert response.status_code == 401
+
+
+def test_security_events_endpoint_returns_redacted_events(monkeypatch):
+    from fastapi.testclient import TestClient
+    from app import app
+    from security_audit import record_security_event
+
+    token = "test-token-0123456789-abcdef-0123456789"
+    monkeypatch.setenv("PLANET_AGENT_API_TOKEN", token)
+    record_security_event("test_event", "medium", "denied", "POST", "/test", 401, "192.0.2.10")
+    response = TestClient(app).get("/security/events?limit=1", headers={"X-API-Key": token})
+    assert response.status_code == 200
+    assert len(response.json()["events"]) == 1
+    assert "192.0.2.10" not in response.text
+    assert "client_fingerprint" in response.json()["events"][0]
