@@ -1,13 +1,13 @@
 # OurPlanetAnalyzing
 
-> **Status:** engineering prototype. `main` is the primary development and release branch; no live deployment is currently verified. For new development, use `main`. See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) for the branch/file map and [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) for provider setup.
+> **Status:** deployed engineering prototype. `main` is the primary development and release branch. The Render service `ourplanet-analyzing` is live and follows `main`; this is not a claim of scientific validation or complete provider coverage. See [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md) and [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md).
 
 ## Operational status (2027-01-02)
 
-- Security hardening phases 1–5 have been merged to `main`; the normal application CI passed for the latest security changes.
-- Azure deployment has not yet been verified. Earlier runs stopped at Azure OIDC login because the required identity secrets/federated credential were not configured correctly.
-- The deployment workflow now checks required secrets before attempting Azure login and prints actionable setup guidance without exposing secret values.
-- No production deployment is claimed until the Azure workflow and the live `/status` check both pass.
+- Security hardening, PWA offline improvements, and container hardening are merged to `main`.
+- GitHub CI, CodeQL, dependency audit, and the container vulnerability workflow passed for the deployed commit `7e9d34a160c546e7a44db832ff716f303f561867` (2027-01-02).
+- Render deploy `dep-dcsck42fngtc73f61gh0` for that commit completed with status `live`; Render uses `/status` as its health-check path.
+- Azure is a separate, optional deployment target and has not been verified. Its OIDC secrets/federated credential still need configuration.
 
 ## Azure OIDC setup
 
@@ -31,7 +31,7 @@ If the preflight step reports missing secrets, add them to the `azure` environme
 
 ## Quick map
 
-- `main` — primary development and release branch (live deployment not verified).
+- `main` — primary development and release branch, deployed on Render.
 - `planet-dashboard-mvp` — legacy Dziennik Planety/PostgreSQL branch, retained for history and database recovery.
 - `codex/*`, `audit-*`, `refactor-*` — historical development branches; do not use for new features.
 
@@ -79,13 +79,13 @@ OurPlanetAnalyzing is a FastAPI application and API for exploring climate, envir
 
 ## Planet Agent
 
-The Planet Agent uses the OpenAI Agents SDK and defaults to the configured `OPENAI_MODEL` value, currently `gpt-6-luna`. It has a deterministic NASA POWER data tool and is instructed to distinguish observations from interpretation, disclose data limitations and avoid inventing measurements or risk scores.
+The Planet Agent uses the OpenAI Agents SDK and defaults to the configured `OPENAI_MODEL` value, currently the configured `OPENAI_MODEL` value (the Render service currently has no `OPENAI_API_KEY` configured).. It has a deterministic NASA POWER data tool and is instructed to distinguish observations from interpretation, disclose data limitations and avoid inventing measurements or risk scores.
 
 Set the API key only in the runtime environment; never commit it to GitHub. It is optional for the core application; the Planet Agent remains unavailable without it:
 
 ```text
 OPENAI_API_KEY=<your key>
-OPENAI_MODEL=gpt-6-luna
+OPENAI_MODEL=<supported-model-id>
 PLANET_AGENT_API_TOKEN=<at-least-32-character-random-token>
 ```
 
@@ -156,13 +156,12 @@ NASA POWER temperature data is fetched live for the configured analysis points f
 
 ## Roadmap
 
-1. Wire Copernicus CDS with a configured dataset and credential, then add validated cross-source comparison.
-2. Add explicit data-quality indicators and provenance records.
-3. Replace representative regional points with validated grid/polygon aggregation where appropriate.
-4. Add reproducible visualizations and trend-analysis methods with validation.
-5. Strengthen external-provider integration tests and resilience.
-6. Extend the Security Guard with policy-based rate limiting, centralized audit logging and external edge controls.
-7. Later: build the separate defensive Cyber Agent / threat-hunting layer.
+1. Configure NOAA provider and caller tokens on Render, then validate station queries against a documented station.
+2. Integrate Copernicus CDS with a selected dataset, credentials, reproducible retrieval and tests.
+3. Add Polish hydrology observations from an appropriate national/EU source; USGS is primarily US coverage.
+4. Add validated grid/polygon aggregation rather than presenting representative points as regional averages.
+5. Extend data-quality, provenance, uncertainty and cross-source consistency tests.
+6. Add external uptime/endpoint checks and centralized security event retention before scaling.
 
 ## Scientific-use disclaimer
 
