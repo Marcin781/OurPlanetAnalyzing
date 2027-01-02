@@ -287,9 +287,10 @@ async def agent_analyze(
 ) -> AgentResponse:
     """Run the paid Planet Agent only for callers with the configured API token."""
     expected_token = os.getenv("PLANET_AGENT_API_TOKEN")
-    if not expected_token:
-        raise HTTPException(status_code=503, detail="Planet Agent authentication is not configured")
-    if not x_api_key or not hmac.compare_digest(x_api_key, expected_token):
+    if not expected_token or len(expected_token) < 32:
+        raise HTTPException(status_code=503, detail="Planet Agent authentication is not configured securely")
+    supplied = x_api_key.encode("utf-8") if x_api_key else b""
+    if not hmac.compare_digest(supplied, expected_token.encode("utf-8")):
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
 
     from planet_agent import run_planet_agent
