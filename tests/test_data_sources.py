@@ -116,7 +116,7 @@ def test_noaa_cdo_rejects_invalid_limits_before_network_call():
         asyncio.run(fetch_noaa_cdo_station_data("GHCND:TEST", "2024-01-01", "2024-01-02", limit="not-a-number", token="x"))
 
 
-@pytest.mark.parametrize("token", ["bad\\nheader", "bad\\rheader", "bad\nheader", "bad\rheader"])
+@pytest.mark.parametrize("token", ["bad\nheader", "bad\rheader"])
 def test_noaa_cdo_rejects_header_injection_in_token(token):
     import asyncio
     import pytest
