@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 import secrets
+import threading
 from collections import Counter
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -31,6 +32,7 @@ RULES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
 
 SEVERITY_ACTION = {"critical": "block", "high": "block", "medium": "alert", "low": "log"}
 _event_counts: Counter[str] = Counter()
+_event_counts_lock = threading.Lock()
 
 
 def _normalize(value: str) -> str:
@@ -50,7 +52,8 @@ def inspect_request(path: str, query: str = "", method: str = "", body: str = ""
     findings: list[SecurityFinding] = []
     for category, severity, indicators in RULES:
         if any(indicator in target for indicator in indicators):
-            _event_counts[category] += 1
+            with _event_counts_lock:
+                _event_counts[category] += 1
             findings.append(SecurityFinding(
                 category=category,
                 severity=severity,
@@ -61,10 +64,12 @@ def inspect_request(path: str, query: str = "", method: str = "", body: str = ""
 
 
 def security_summary() -> dict:
+    with _event_counts_lock:
+        events = dict(_event_counts)
     return {
         "enabled": True,
         "mode": "deterministic_guard",
         "enforcement": "high_confidence_request_blocking",
-        "events": dict(_event_counts),
+        "events": events,
         "note": "Baseline request-target inspection only; not a WAF or complete application security control.",
     }
