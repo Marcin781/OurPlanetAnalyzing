@@ -111,7 +111,7 @@ def test_noaa_cdo_rejects_invalid_limits_before_network_call():
     import pytest
     from data_sources import fetch_noaa_cdo_station_data
     with pytest.raises(ValueError, match="limit must be an integer"):
-        asyncio.run(fetch_noaa_cdo_station_data("GHCND:TEST", "2024-01-01", "2024-01-02", limit=0, token="x"))
+        asyncio.run(fetch_noaa_cdo_station_data("GHCND:TEST", "2024-01-01", "2024-01-02", limit="not-a-number", token="x"))
 
 
 def test_noaa_cdo_rejects_header_injection_in_token():
