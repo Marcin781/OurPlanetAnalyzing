@@ -92,9 +92,9 @@ async def fetch_noaa_cdo_station_data(
         requested_limit = int(limit)
     except (TypeError, ValueError) as exc:
         raise ValueError("limit must be an integer between 1 and 1000") from exc
-    if isinstance(limit, bool) or not 1 <= requested_limit <= 1000:
+    if isinstance(limit, bool):
         raise ValueError("limit must be an integer between 1 and 1000")
-    safe_limit = requested_limit
+    safe_limit = max(1, min(requested_limit, 1000))
     params = {
         "datasetid": dataset_id,
         "stationid": station_id,
