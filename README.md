@@ -47,6 +47,7 @@ OurPlanetAnalyzing is a FastAPI application and API for exploring climate, envir
 - `POST /agent/analyze` for the Planet Agent (requires `X-API-Key`)
 - `GET /status` health/status endpoint
 - `GET /security/status` non-sensitive Security Guard telemetry
+- `GET /security/events` recent redacted security events (requires `X-API-Key`)
 - OpenAPI documentation at `/docs`
 - Live NASA POWER temperature retrieval for Poland, Polish voivodeships, voivodeship-capital cities and Central/Eastern Europe
 - `/sources` provider registry and optional authenticated NOAA NCEI CDO station-data adapter
@@ -73,6 +74,8 @@ PLANET_AGENT_API_TOKEN=<at-least-32-character-random-token>
 ## Security Guard
 
 The application includes a defensive, deterministic request guard. It can block a limited set of high-confidence probes such as path traversal, common XSS/SQL-injection patterns, selected SSRF indicators and selected command-injection probes.
+
+Security events are emitted as structured JSON log records and retained in a bounded in-process buffer (500 events). The authenticated `/security/events` endpoint exposes redacted metadata only; client addresses are replaced with process-scoped fingerprints, and request bodies and secret headers are never stored. For multi-replica production use, forward logs to a centralized access-controlled store with retention and integrity controls.
 
 The guard is intentionally **not** described as protection against every known attack. It is a baseline layer. Production hardening should also include TLS/WAF/rate limiting at the edge, authentication for other privileged endpoints where required, dependency/container scanning, secret management, centralized immutable logs, alerting, backups and incident-response procedures.
 

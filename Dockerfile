@@ -18,6 +18,7 @@ COPY sw.js .
 COPY data_sources.py .
 COPY security_guard.py .
 COPY security_controls.py .
+COPY security_audit.py .
 COPY regions.py .
 COPY cities.py .
 COPY analysis ./analysis

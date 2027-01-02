@@ -12,6 +12,7 @@ from data_sources import DataSourceError, fetch_nasa_power_temperature, fetch_na
 from regions import CENTRAL_EASTERN_EUROPE, POLISH_VOIVODESHIPS
 from cities import VOIVODESHIP_CAPITALS
 from security_guard import inspect_request, security_summary
+from security_audit import record_security_event, recent_security_events, security_audit_summary
 from security_controls import rate_limiter
 from planet_journal import build_planet_journal, render_weekly_journal_markdown
 from analysis.trends import build_signal_summary
@@ -36,38 +37,32 @@ def service_worker():
 
 @app.middleware("http")
 async def security_guard_middleware(request: Request, call_next):
-    """Apply request-target checks, payload-size guardrails and route throttling."""
+    """Apply request checks and record redacted security events."""
     if request.method != "OPTIONS":
+        client_key = request.client.host if request.client else "unknown"
         findings = inspect_request(request.url.path, request.url.query, request.method)
         blocking = [finding for finding in findings if finding.action == "block"]
         if blocking:
             finding = blocking[0]
-            return JSONResponse(
-                status_code=403,
-                content={
-                    "detail": "Request blocked by Security Guard",
-                    "event_id": finding.event_id,
-                    "category": finding.category,
-                    "severity": finding.severity,
-                },
-            )
+            record_security_event(finding.category, finding.severity, "blocked", request.method, request.url.path, 403, client_key)
+            return JSONResponse(status_code=403, content={"detail": "Request blocked by Security Guard",
+                "event_id": finding.event_id, "category": finding.category, "severity": finding.severity})
 
         content_length = request.headers.get("content-length")
         if content_length:
             try:
                 if int(content_length) > 262144:
+                    record_security_event("request_too_large", "medium", "rejected", request.method, request.url.path, 413, client_key)
                     return JSONResponse(status_code=413, content={"detail": "Request body too large"})
             except ValueError:
+                record_security_event("invalid_content_length", "medium", "rejected", request.method, request.url.path, 400, client_key)
                 return JSONResponse(status_code=400, content={"detail": "Invalid Content-Length"})
 
-        client_key = request.client.host if request.client else "unknown"
         allowed, retry_after = rate_limiter.check(client_key, request.url.path)
         if not allowed:
-            return JSONResponse(
-                status_code=429,
-                headers={"Retry-After": str(retry_after)},
-                content={"detail": "Rate limit exceeded; retry later"},
-            )
+            record_security_event("rate_limit", "medium", "throttled", request.method, request.url.path, 429, client_key)
+            return JSONResponse(status_code=429, headers={"Retry-After": str(retry_after)},
+                                content={"detail": "Rate limit exceeded; retry later"})
 
         body = ""
         if request.method in {"POST", "PUT", "PATCH"} and request.headers.get("content-type", "").lower().startswith(
@@ -75,6 +70,7 @@ async def security_guard_middleware(request: Request, call_next):
         ):
             raw_body = await request.body()
             if len(raw_body) > 16 * 1024:
+                record_security_event("request_too_large", "medium", "rejected", request.method, request.url.path, 413, client_key)
                 return JSONResponse(status_code=413, content={"detail": "Request body too large"})
             body = raw_body.decode("utf-8", errors="ignore")
 
@@ -82,15 +78,9 @@ async def security_guard_middleware(request: Request, call_next):
         blocking = [finding for finding in findings if finding.action == "block"]
         if blocking:
             finding = blocking[0]
-            return JSONResponse(
-                status_code=403,
-                content={
-                    "detail": "Request blocked by Security Guard",
-                    "event_id": finding.event_id,
-                    "category": finding.category,
-                    "severity": finding.severity,
-                },
-            )
+            record_security_event(finding.category, finding.severity, "blocked", request.method, request.url.path, 403, client_key)
+            return JSONResponse(status_code=403, content={"detail": "Request blocked by Security Guard",
+                "event_id": finding.event_id, "category": finding.category, "severity": finding.severity})
     return await call_next(request)
 
 
@@ -282,21 +272,28 @@ async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
 
 @app.post("/agent/analyze", response_model=AgentResponse)
 async def agent_analyze(
-    request: AgentRequest,
+    payload: AgentRequest,
+    http_request: Request,
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
 ) -> AgentResponse:
     """Run the paid Planet Agent only for callers with the configured API token."""
     expected_token = os.getenv("PLANET_AGENT_API_TOKEN")
     if not expected_token or len(expected_token) < 32:
+        record_security_event("auth_misconfigured", "high", "denied", "POST", "/agent/analyze", 503,
+                              http_request.client.host if http_request.client else None)
         raise HTTPException(status_code=503, detail="Planet Agent authentication is not configured securely")
     supplied = x_api_key.encode("utf-8") if x_api_key else b""
     if not hmac.compare_digest(supplied, expected_token.encode("utf-8")):
+        record_security_event("auth_failure", "medium", "denied", "POST", "/agent/analyze", 401,
+                              http_request.client.host if http_request.client else None)
         raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    record_security_event("auth_success", "info", "allowed", "POST", "/agent/analyze", 200,
+                          http_request.client.host if http_request.client else None)
 
     from planet_agent import run_planet_agent
 
     try:
-        answer = await run_planet_agent(request.question)
+        answer = await run_planet_agent(payload.question)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return AgentResponse(answer=answer)
@@ -385,8 +382,24 @@ async def planet_journal() -> dict:
 
 @app.get("/security/status")
 def security_status() -> dict:
-    """Return non-sensitive Security Guard telemetry."""
-    return security_summary()
+    """Return non-sensitive Security Guard and audit telemetry."""
+    return {**security_summary(), "audit": security_audit_summary()}
+
+
+@app.get("/security/events")
+def security_events(request: Request, limit: int = 50, x_api_key: str | None = Header(default=None, alias="X-API-Key")) -> dict:
+    """Return recent redacted security events to an authenticated operator."""
+    expected_token = os.getenv("PLANET_AGENT_API_TOKEN")
+    supplied = x_api_key.encode("utf-8") if x_api_key else b""
+    client_host = request.client.host if request.client else None
+    if not expected_token or len(expected_token) < 32:
+        record_security_event("security_events_auth_misconfigured", "high", "denied", "GET", "/security/events", 503, client_host)
+        raise HTTPException(status_code=503, detail="Security event access is not configured securely")
+    if not hmac.compare_digest(supplied, expected_token.encode("utf-8")):
+        record_security_event("security_events_auth_failure", "medium", "denied", "GET", "/security/events", 401, client_host)
+        raise HTTPException(status_code=401, detail="Invalid or missing API key")
+    record_security_event("security_events_auth_success", "info", "allowed", "GET", "/security/events", 200, client_host)
+    return {"events": recent_security_events(limit), "audit": security_audit_summary()}
 
 
 @app.post("/generate-report", response_model=ReportResponse)
