@@ -272,14 +272,15 @@ async def analyze(request: AnalyzeRequest) -> AnalyzeResponse:
 
 @app.post("/agent/analyze", response_model=AgentResponse)
 async def agent_analyze(
-    request: AgentRequest,
+    payload: AgentRequest,
+    http_request: Request,
     x_api_key: str | None = Header(default=None, alias="X-API-Key"),
 ) -> AgentResponse:
     """Run the paid Planet Agent only for callers with the configured API token."""
     expected_token = os.getenv("PLANET_AGENT_API_TOKEN")
     if not expected_token or len(expected_token) < 32:
         record_security_event("auth_misconfigured", "high", "denied", "POST", "/agent/analyze", 503,
-                              request.client.host if request.client else None)
+                              http_request.client.host if http_request.client else None)
         raise HTTPException(status_code=503, detail="Planet Agent authentication is not configured securely")
     supplied = x_api_key.encode("utf-8") if x_api_key else b""
     if not hmac.compare_digest(supplied, expected_token.encode("utf-8")):
@@ -292,7 +293,7 @@ async def agent_analyze(
     from planet_agent import run_planet_agent
 
     try:
-        answer = await run_planet_agent(request.question)
+        answer = await run_planet_agent(payload.question)
     except RuntimeError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     return AgentResponse(answer=answer)
