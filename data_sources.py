@@ -86,7 +86,7 @@ async def fetch_noaa_cdo_station_data(
     api_token = token or os.getenv("NOAA_CDO_TOKEN")
     if not api_token:
         raise DataSourceError("NOAA CDO is not configured; set the NOAA_CDO_TOKEN secret.")
-    if not isinstance(api_token, str) or len(api_token) > 512 or "\\n" in api_token or "\\r" in api_token:
+    if not isinstance(api_token, str) or len(api_token) > 512 or "\n" in api_token or "\r" in api_token:
         raise ValueError("NOAA CDO token has an invalid format")
     try:
         requested_limit = int(limit)
