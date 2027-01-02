@@ -39,3 +39,8 @@ jobs:
 
       - name: Validate generated OpenAPI files
         run: python -c "import json, pathlib, yaml; json.loads(pathlib.Path('ourplaneteanalyzing_full_openapi.json').read_text(encoding='utf-8')); yaml.safe_load(pathlib.Path('ourplaneteanalyzing_full_openapi.yaml').read_text(encoding='utf-8'))"
+
+      - name: Validate PWA manifest and service worker syntax
+        run: |
+          python -c "import json, pathlib; json.loads(pathlib.Path('manifest.webmanifest').read_text(encoding='utf-8'))"
+          node --check sw.js
