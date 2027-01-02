@@ -80,12 +80,21 @@ async def fetch_noaa_cdo_station_data(
         raise ValueError("Dates must use ISO format YYYY-MM-DD") from exc
     if start > end:
         raise ValueError("start_date must be on or before end_date")
+    if (end - start).days > 366:
+        raise ValueError("NOAA CDO date range must not exceed 367 calendar days")
 
     api_token = token or os.getenv("NOAA_CDO_TOKEN")
     if not api_token:
         raise DataSourceError("NOAA CDO is not configured; set the NOAA_CDO_TOKEN secret.")
-
-    safe_limit = max(1, min(int(limit), 1000))
+    if not isinstance(api_token, str) or len(api_token) > 512 or "\\n" in api_token or "\\r" in api_token:
+        raise ValueError("NOAA CDO token has an invalid format")
+    try:
+        requested_limit = int(limit)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("limit must be an integer between 1 and 1000") from exc
+    if isinstance(limit, bool) or not 1 <= requested_limit <= 1000:
+        raise ValueError("limit must be an integer between 1 and 1000")
+    safe_limit = requested_limit
     params = {
         "datasetid": dataset_id,
         "stationid": station_id,
@@ -110,8 +119,12 @@ async def fetch_noaa_cdo_station_data(
         raise DataSourceError("NOAA CDO returned an unexpected response format.")
 
     results = payload.get("results", [])
-    metadata = payload.get("metadata") or {}
-    resultset = metadata.get("resultset") or {}
+    metadata = payload.get("metadata")
+    if not isinstance(metadata, dict):
+        metadata = {}
+    resultset = metadata.get("resultset")
+    if not isinstance(resultset, dict):
+        resultset = {}
     return {
         "provider": "NOAA NCEI Climate Data Online",
         "dataset_id": dataset_id,
